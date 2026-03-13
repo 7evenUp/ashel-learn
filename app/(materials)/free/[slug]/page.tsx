@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation"
 
-import { getPostBySlug, getPosts } from "@/app/_lib/posts"
 import { PostLayout } from "../../_components/PostLayout"
+
+import { getPostBySlug, getPosts } from "@/app/_lib/posts"
 
 export async function generateStaticParams() {
   const posts = getPosts("free")

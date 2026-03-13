@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
-import "./globals.css"
+
 import Navigation from "./_components/Navigation"
+
+import "./globals.css"
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,8 +16,8 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "Ludomania",
-  description: "Создание лудок для лудоманов",
+  title: "Ashel Learn",
+  description: "Пока что просто какое-то описание",
 }
 
 export default function RootLayout({
