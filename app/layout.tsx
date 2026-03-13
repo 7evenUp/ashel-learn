@@ -32,7 +32,7 @@ export default function RootLayout({
       >
         <Navigation />
         <main className="pl-35">
-          <div className="p-4 bg-zinc-800  min-h-screen rounded-2xl">
+          <div className="px-10 pt-16 pb-40 bg-zinc-800  min-h-screen rounded-2xl">
             {children}
           </div>
         </main>
