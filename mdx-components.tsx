@@ -25,13 +25,7 @@ function extractCode(node: ReactNode): string {
     return "\n"
   }
 
-  const text = extractCode(props.children)
-
-  if (props["data-line"] !== undefined) {
-    return `${text}\n`
-  }
-
-  return text
+  return extractCode(props.children)
 }
 
 function getLanguage(node: ReactNode): string | undefined {
