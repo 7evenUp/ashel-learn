@@ -24,10 +24,10 @@ export function CodeBlock({
   }
 
   return (
-    <div className="not-prose relative my-6">
-      <div className="absolute top-3 right-3 z-10 flex h-8 items-center gap-2">
+    <div className="not-prose relative my-6 rounded-xl bg-black/50 pt-12">
+      <div className="absolute inset-x-2 top-2 z-10 flex h-8 items-center justify-between gap-2">
         {language && (
-          <span className="flex h-full items-center rounded-md border border-white/10 bg-black/30 px-2 text-xs tracking-[0.12em] text-white/55">
+          <span className="flex h-full items-center rounded-md px-2 font-mono text-xs tracking-widest text-white/55">
             {language}
           </span>
         )}
