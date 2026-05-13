@@ -29,3 +29,15 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+pre code [data-line] {
+  display: block;
+  margin-left: -1rem;
+  padding-left: 1rem;
+  border-left: 2px solid transparent;
+}
+
+pre code [data-highlighted-line] {
+  border-left-color: var(--color-cyan-400);
+  background: color-mix(in oklab, var(--color-cyan-500) 20%, transparent);
+}
