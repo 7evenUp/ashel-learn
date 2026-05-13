@@ -186,7 +186,7 @@ export const useMDXComponents = (components: MDXComponents): MDXComponents => {
       return (
         <code
           {...props}
-          className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[0.9em] text-amber-300"
+          className="inline-flex h-7 items-center justify-center rounded-md bg-white/10 px-1.5 font-mono text-[0.9em] text-amber-300"
         />
       )
     },
