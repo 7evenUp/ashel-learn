@@ -3,7 +3,7 @@ import { isValidElement, type ReactNode } from "react"
 
 import { CodeBlock } from "@/app/(materials)/_components/CodeBlock"
 
-function extractCode(node: ReactNode): string {
+const extractCode = (node: ReactNode): string => {
   if (typeof node === "string" || typeof node === "number") {
     return String(node)
   }
@@ -28,7 +28,7 @@ function extractCode(node: ReactNode): string {
   return extractCode(props.children)
 }
 
-function getLanguage(node: ReactNode): string | undefined {
+const getLanguage = (node: ReactNode): string | undefined => {
   if (!isValidElement(node)) {
     return undefined
   }
@@ -50,7 +50,7 @@ function getLanguage(node: ReactNode): string | undefined {
   return undefined
 }
 
-export function useMDXComponents(components: MDXComponents): MDXComponents {
+export const useMDXComponents = (components: MDXComponents): MDXComponents => {
   return {
     pre: (props) => {
       const code = extractCode(props.children).replace(/\n$/, "")

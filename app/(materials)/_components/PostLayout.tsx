@@ -3,7 +3,7 @@ import { PostMeta } from "@/app/_lib/posts"
 
 import { Toc } from "./TOC"
 
-export function PostLayout({
+export const PostLayout = ({
   meta,
   toc,
   children,
@@ -11,19 +11,19 @@ export function PostLayout({
   meta: PostMeta
   toc: TocItem[]
   children: React.ReactNode
-}) {
+}) => {
   return (
     <article className="grid grid-cols-[1fr_250px] gap-8">
-      <div>
+      <div className="mx-auto max-w-200">
         <header className="flex flex-col">
-          <time className="font-medium text-xs text-white/50">{meta.date}</time>
-          <h1 className="font-bold text-2xl/tight mt-2 mb-3">{meta.title}</h1>
+          <time className="text-xs font-medium text-white/50">{meta.date}</time>
+          <h1 className="mt-2 mb-3 text-2xl/tight font-bold">{meta.title}</h1>
           {meta.description && (
-            <p className="text-white/75 text-base">{meta.description}</p>
+            <p className="text-base text-white/75">{meta.description}</p>
           )}
         </header>
 
-        <section className="mt-10 prose prose-neutral prose-lg prose-invert prose-headings:no-underline prose-headings:scroll-mt-10">
+        <section className="prose prose-lg mt-10 prose-neutral prose-invert prose-headings:scroll-mt-10 prose-headings:no-underline">
           {children}
         </section>
       </div>

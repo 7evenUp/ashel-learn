@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { TocItem } from "@/app/_lib/toc"
+import { cn } from "@/app/_lib/cn"
 
 export function Toc({ items }: { items: TocItem[] }) {
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -35,21 +36,27 @@ export function Toc({ items }: { items: TocItem[] }) {
 
   return (
     <nav className="sticky top-4">
-      <strong>Оглавление</strong>
-      <ul>
+      <strong className="text-lg">Оглавление</strong>
+      <ul className="mt-4 flex flex-col gap-1">
         {items.map((item) => (
           <li
             key={item.id}
+            className={cn(
+              "relative text-base transition-all",
+              activeId === item.id
+                ? "font-bold opacity-100"
+                : "font-normal opacity-70"
+            )}
             style={{
               marginLeft: (item.level - 2) * 12,
-              fontWeight: activeId === item.id ? "bold" : "normal",
-              opacity: activeId === item.id ? 1 : 0.7,
-              borderLeft:
-                activeId === item.id
-                  ? "2px solid currentColor"
-                  : "2px solid transparent",
             }}
           >
+            <span
+              className={cn(
+                "absolute top-0 -left-2 h-full w-0.5",
+                activeId === item.id ? "bg-white" : "bg-transparent"
+              )}
+            />
             <a href={`#${item.id}`}>{item.text}</a>
           </li>
         ))}

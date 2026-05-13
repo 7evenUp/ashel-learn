@@ -21,6 +21,9 @@ const withMDX = nextMDX({
 const nextConfig: NextConfig = {
   /* config options here */
   pageExtensions: ["js", "ts", "jsx", "tsx", "md", "mdx"],
+  images: {
+    qualities: [75, 100],
+  },
 }
 
 export default withMDX(nextConfig)
