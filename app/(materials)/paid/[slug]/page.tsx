@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 
 import { PostLayout } from "../../_components/PostLayout"
-import { SlotsExample } from "../../_components/slots/SlotsExample"
+import { SlotsExample } from "../_components/SlotsExample/SlotsExample"
 
 import { getPostBySlug, getPosts } from "@/app/_lib/posts"
 

@@ -2,10 +2,19 @@
 
 import { useEffect, useState } from "react"
 
-import { TocItem } from "@/app/_lib/toc"
+import type { TocItem } from "@/app/_lib/toc"
+
 import { cn } from "@/app/_lib/cn"
 
-export function Toc({ items }: { items: TocItem[] }) {
+export const Toc = ({
+  items,
+  className,
+  showTitle = true,
+}: {
+  items: TocItem[]
+  className?: string
+  showTitle?: boolean
+}) => {
   const [activeId, setActiveId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -35,8 +44,8 @@ export function Toc({ items }: { items: TocItem[] }) {
   }, [items])
 
   return (
-    <nav className="sticky top-4">
-      <strong className="text-lg">Оглавление</strong>
+    <nav className={cn("sticky top-4", className)}>
+      {showTitle && <strong className="text-lg">Оглавление</strong>}
       <ul className="mt-4 flex flex-col gap-1">
         {items.map((item) => (
           <li

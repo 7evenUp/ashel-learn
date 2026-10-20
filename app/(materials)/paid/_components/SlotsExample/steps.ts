@@ -1,3 +1,5 @@
+import type { SlotsFeatures } from "./types"
+
 export const slotsSteps = [
   {
     id: "intro",
@@ -94,6 +96,36 @@ export const slotsSteps = [
 
 export type SlotsStepId = (typeof slotsSteps)[number]["id"]
 
-export function getSlotsStepIndex(id: SlotsStepId) {
+export type SlotsStepData = (typeof slotsSteps)[number]
+
+export const isSlotsStepId = (id: string): id is SlotsStepId => {
+  return slotsSteps.some((step) => step.id === id)
+}
+
+export const getSlotsStepIndex = (id: SlotsStepId) => {
   return slotsSteps.findIndex((step) => step.id === id)
+}
+
+export const getSlotsStep = (id: SlotsStepId) => {
+  const step = slotsSteps.find((item) => item.id === id)
+  if (!step) throw new Error(`Unknown slots step: ${id}`)
+  return step
+}
+
+export const getSlotsFeatures = (id: SlotsStepId): SlotsFeatures => {
+  const activeIndex = getSlotsStepIndex(id)
+  const hasReached = (step: SlotsStepId) =>
+    activeIndex >= getSlotsStepIndex(step)
+
+  return {
+    hasViewport: hasReached("viewport"),
+    hasAnimation: hasReached("single"),
+    hasAllReels: hasReached("reels"),
+    hasSmoothStop: hasReached("settle"),
+    hasCabinet: hasReached("cabinet"),
+    hasBlur: hasReached("blur"),
+    hasFastSpin: hasReached("speed"),
+    hasOutcomes: hasReached("outcomes"),
+    hasIndividualBlur: hasReached("individual-blur"),
+  }
 }

@@ -32,7 +32,7 @@ export default function RootLayout({
       >
         <Navigation />
         <main className="pt-14 lg:pt-0 lg:pl-35">
-          <div className="min-h-screen rounded-2xl bg-zinc-800 px-4 pt-8 pb-40 sm:px-6 xl:px-10 xl:pt-16">
+          <div className="min-h-screen rounded-2xl bg-zinc-800 px-4 pt-8 pb-40 min-[1100px]:has-data-[reading-layout=interactive]:pb-6 sm:px-6 xl:px-10 xl:pt-16">
             {children}
           </div>
         </main>
