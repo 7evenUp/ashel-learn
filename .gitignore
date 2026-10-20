@@ -39,7 +39,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# private mdx
-/content/paid/*.mdx
-/public/posts/implementing-slots

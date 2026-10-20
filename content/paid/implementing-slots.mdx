@@ -1,0 +1,1498 @@
+---
+title: "Создаём слоты в стиле казино"
+date: "13.03.2026"
+description: "Научимся создавать слоты как в казино. Узнаем, что скрывается за картинкой красивого слота. Напишем свой фронт и бек"
+---
+
+import Image from "next/image"
+
+## Что делаем?
+
+Сделаем с тобой базовый слот.\
+Если не понимаешь о чём речь, то вот тебе флешбеки с детства: помнишь фильмы/сериалы, где неудачники сидят в казиныче и дёргают шарманку, пока им не выпадет 3 картинки в ряд?\
+Фотку снизу посмотри, если вообще не догоняешь
+
+<Image
+  src="/posts/implementing-slots/slot-example.webp"
+  alt="IRL слот в казино"
+  quality={100}
+  width={1536}
+  height={1024}
+  loading={"eager"}
+/>
+
+Вот тоже самое и будем делать мы, только не для IRL, а для онлайн казиныча
+
+## Этап 1. Подготовка
+
+### 1.1 Медиа
+
+Для онлайн казино необходимы, о чудо, медиафайлы. Фотки яблок, денег, коробок, и прочей мешуры, на которую ведутся лудики.\
+Так же нужна и фотка самого аппарата, не будем же мы просто анимированные прямоугольники конечному пользователю показывать.
+
+Короче, варианта 3, сталкер:
+
+1. Мы не в 2010-м застряли, поэтому пиздуй в нейронку любую, проси у неё "Составь мне примеры prompt для создания изображений иконок для моего онлайн казино в стиле `Киберпанк/Простоквашино` и т.д.". Далее с этими примерами от нейронки идёшь и генеришь фоточки в другой нейронке. AI короче
+2. Если тебе не всралось общаться с роботами и ты просто хочешь начать прямо здесь и сейчас, то вот тебе zip-архив
+3. Если ты уже работаешь в какой-то конторе, скорее всего у тебя там и дизайнер под боком. Иди намекни ему, что у него работёнка появилась
+
+### 1.2 Стартуем проект
+
+По порядочку начнём, чтоб у тебя в башке понятие было хоть какое-то относительно того, чем мы тут занимаемся.\
+Советую сначала прогнать всё в тестовом новом проекте, прежде чем тянуть к себе куда-то на прод, где могут конфликтовать либы и прочая магия
+
+1. Забутстрапим базовый проект: Vite + React
+
+```bash
+pnpm create vite provide-your-own-name-of-project --template react-ts
+```
+
+2. Установим tailwind для стилизации.\
+   `Tailwind-merge` и `clsx` добавляем на этом же этапе.\
+   Позже сделаем `cn` функцию, которая очень удобная и юзается под капотом `shadcn/ui`
+
+```bash
+pnpm add tailwindcss @tailwindcss/vite tailwind-merge clsx
+```
+
+3. Добавим `framer-motion` для JS анимаций
+
+```bash
+pnpm add motion
+```
+
+4. Добавим dev-зависимости.\
+   `prettier` - ну это база: код должен выглядеть чистенько (ты ж в обблёванных шмотках по улице не ходишь)\
+   `prettier-plugin-tailwindcss` - сортирует tailwind стили в определённом порядке\
+   `tw-animate-css` - плагин tailwind для анимаций простеньких
+
+```bash
+pnpm add -D prettier prettier-plugin-tailwindcss tw-animate-css
+```
+
+Всё установили, ты красавчег. Перейдём к папочкам и файлам
+
+5. Удаляем весь мусор\
+   Чистим полностью папочку `src/assets` и добавляем туда наши медиафайлики (если ты до сих пор этим не занялся, то опять же вот готовый zip-архив)\
+   Удаляем `src/App.css`
+
+6. Обновляем наш `vite.config.ts`
+
+```ts
+import { defineConfig } from "vite"
+import react from "@vitejs/plugin-react"
+import tailwindcss from "@tailwindcss/vite"
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+})
+```
+
+7. Добавляем `.prettierrc` (Нужен для нашего prettier). Тут мои предпочтения; поменяй под себя, если хотишь (Я на дух не переношу одинарные кавычки и точки с запятой)
+
+```json
+{
+  "plugins": ["prettier-plugin-tailwindcss"],
+  "semi": false,
+  "tailwindFunctions": ["cn", "clsx"],
+  "tailwindStylesheet": "./src/index.css",
+  "quoteProps": "as-needed",
+  "trailingComma": "es5"
+}
+```
+
+8. Обновляем `index.css`
+
+```css
+@import "tailwindcss";
+@import "tw-animate-css";
+```
+
+9. Создаём `src/lib/cn.ts` файл, тот самый из `shadcn/ui`
+
+```ts
+import { type ClassValue, clsx } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+// clsx - аналог библиотеки classNames, только облегчённый вариант
+// используется для условного применения CSS классов
+//
+// twMerge - удаляет из строки дублирующиеся стили
+// То есть строка "text-red-400 text-xl text-lg" превратится в "text-red-400 text-lg"
+//
+// Это позволяет задать базовые стили для компонента,
+// и дальше пробрасывать доп. стили через пропсы и не бояться коллизий
+export const cn = (...inputs: ClassValue[]) => {
+  return twMerge(clsx(inputs))
+}
+```
+
+10. Обновляем `App.tsx`
+
+```tsx
+import { useState } from "react"
+import { motion } from "motion/react"
+
+import { cn } from "./lib/cn"
+
+const App = () => {
+  const [bool, setBool] = useState(false)
+
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-zinc-800">
+      <h1 className="mb-10 text-3xl font-bold text-zinc-200">React Slots</h1>
+      <motion.button
+        className={cn(
+          "rounded-xl px-4 py-3 text-2xl font-bold transition-colors",
+          bool ? "bg-white text-black" : "bg-black text-white"
+        )}
+        whileTap={{ scale: 0.9 }}
+        onClick={() => setBool((p) => !p)}
+      >
+        CLICK ME
+      </motion.button>
+    </main>
+  )
+}
+
+export default App
+```
+
+11. Го проверим, чо у нас получилось.
+
+```bash
+pnpm dev
+```
+
+Если у тебя по центру экрана белый текст на чёрном фоне и кнопка, при клике на которую меняются её цвета - значит всё чётко
+
+## Этап 2. Делаем базовые анимации казика
+
+### 2.1 Базовые понятия
+
+У нас будет 3 столбика. Назовём столбик как `SlotItem`. Каждый столбик будет иметь 9 ячеек.\
+Одна - центральная (основная). В совокупности с другими центральными ячейками образуется `Строка выигрыша`. Именно в этих ячейках будет останавливаться слот.\
+Другие 4 ячейки будут располагаться над основной, и другие 4 снизу. Они несут под собой лишь декоративную функцию.
+
+<Image
+  src="/posts/implementing-slots/slot-drawing.webp"
+  alt="Чертёж слота"
+  quality={100}
+  width={1402}
+  height={1122}
+/>
+
+### 2.2. Базовая структура
+
+Что ж, го приступим к кодингу. Всего у нас будет 3 `SlotItem`. Нам нужен компонент, который будет управлять каждым из этих столбиков. Назовём его `Slots`.
+
+Если вдруг забыл разархивировать zip-файлик, то пришло самое время. \
+Кладём все фотки в `src/assets` папку.
+
+Рядом с нашим `App.tsx` создаём папочку `Slots`. Внутри создаём `SlotItem.tsx`.
+
+```tsx title="Slots/SlotItem.tsx"
+import type { Ref } from "react"
+import { motion } from "motion/react"
+
+import Apple from "../assets/apple.png"
+import Bomb from "../assets/bomb.png"
+import Chest from "../assets/chest.png"
+import Coin from "../assets/coin.png"
+import Gem from "../assets/gem.png"
+import Heart from "../assets/heart.png"
+import Key from "../assets/key.png"
+import Money from "../assets/money.png"
+import Potion from "../assets/potion.png"
+import Star from "../assets/Star.png"
+
+import { cn } from "../lib/cn"
+
+const getRandomImage = () => {
+  const rnd = Math.random()
+
+  if (rnd < 0.1) return Apple
+  if (rnd < 0.2) return Bomb
+  if (rnd < 0.3) return Chest
+  if (rnd < 0.4) return Coin
+  if (rnd < 0.5) return Gem
+  if (rnd < 0.6) return Heart
+  if (rnd < 0.7) return Key
+  if (rnd < 0.8) return Money
+  if (rnd < 0.9) return Potion
+  if (rnd <= 1) return Star
+}
+
+const SlotItem = ({
+  className,
+  ref: forwardedRef,
+}: {
+  className?: string
+  ref?: Ref<HTMLDivElement>
+}) => {
+  return (
+    <div
+      className={cn(
+        "grid w-20 place-items-center gap-2 bg-zinc-600",
+        className
+      )}
+      ref={forwardedRef}
+    >
+      {/* BEFORE */}
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+
+      {/* Actual reward */}
+      <div className="flex size-16 items-center justify-center rounded-xl bg-red-400/50 p-2">
+        <img src={Coin} className="size-full" />
+      </div>
+
+      {/* After */}
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+    </div>
+  )
+}
+
+const MotionSlotItem = motion.create(SlotItem)
+
+export default MotionSlotItem
+```
+
+1. Сразу пробрасываем ref и оборачиваем компонент в motion, чтобы потом этим не заниматься.\
+   `forwardRef` нынче неактуален - теперь ref можно просто забирать из пропсов.\
+   `motion.create(SlotItem)` позволяет нам использовать функционал `framer-motion` на наших кастомных компонентах.
+
+2. `getRandomImage()` - получаем рандомную фотку для ячейки
+
+3. Рендерим в столбик 9 ячеек:\
+   4 сверху - заполняем их рандомно\
+   1 по центру - наша актуальная награда (пока просто будет фотка монетки)\
+   4 снизу - заполняем их рандомно
+
+Теперь создадим общий компонент `Slots/index.tsx`, который будет управлять каждым столбиком по отдельности.
+
+```tsx title="Slots/index.tsx"
+import MotionSlotItem from "./SlotItem"
+
+const Slots = () => {
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid grid-cols-3 place-content-center gap-4">
+          <MotionSlotItem />
+          <MotionSlotItem />
+          <MotionSlotItem />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+Не обращай внимания на лишние DOM-ноды, они понадобятся в будущем.
+
+Давай сразу обновим наш `App.tsx`
+
+```tsx title="App.tsx"
+import Slots from "./Slots"
+
+const App = () => {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-zinc-800">
+      <h1 className="mb-10 text-3xl font-bold text-zinc-200">React Slots</h1>
+      <Slots />
+    </main>
+  )
+}
+
+export default App
+```
+
+Смотрим, что получилось
+
+<Image
+  src="/posts/implementing-slots/2.2.png"
+  alt="Базовый пример"
+  quality={100}
+  width={746}
+  height={744}
+  className="mx-auto shadow-lg"
+/>
+
+Сейчас центральные ячейки выделены красным цветом для наглядности, потом это уберём.\
+Имеем 3 столбика, по 9 ячеек в каждом.\
+Награды заполняются рандомно, кроме центральных ячеек.
+
+### 2.3 Начинаем анимировать
+
+1. Добавим div, имитирующий видимую область.
+2. Поднимем первый `SlotItem` таким образом, что его нижний край будет возле нижнего края видимой области.
+
+```tsx {3-5,12,17} title="Slots/index.tsx"
+import MotionSlotItem from "./SlotItem"
+
+const PRIZE_SIZE = 64
+const GAP_BETWEEN_PRIZES = 8
+const HIDDEN_SIZE = PRIZE_SIZE * 3 + GAP_BETWEEN_PRIZES * 2
+
+const Slots = () => {
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid grid-cols-3 place-content-center gap-4">
+          <MotionSlotItem initial={{ y: -HIDDEN_SIZE }} />
+          <MotionSlotItem />
+          <MotionSlotItem />
+        </div>
+
+        <div className="absolute top-1/2 left-0 h-55 w-full -translate-y-1/2 ring-8 ring-cyan-500" />
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+Для видимой области я взял высоту `h-55` (220px). Таким образом в видимой области оказывается 3 ячейки. На будущее знайте - с этими значениями можно играться. Пока оставим так.
+
+**Как рассчитываются размеры?**
+
+`PRIZE_SIZE` - 64px. Мы указали это в `SlotItem.tsx` когда писали `size-16`.\
+Если хочешь, можешь вынести это число в константу и использовать в двух местах именно её.\
+Я оставлю как есть, ибо не собираюсь менять размер наград
+
+`GAP_BETWEEN_PRIZES` - 8px. Расстояние между ячейками, то есть `gap-2`
+
+`HIDDEN_SIZE` - (64px &times; 3) + (8px &times; 2)\
+На фото ниже наглядно видно, что собой представляет эта константа:
+
+<Image
+  src="/posts/implementing-slots/2.3-1.png"
+  alt="Наглядная демонстрация размеров"
+  quality={100}
+  width={852}
+  height={581}
+  className="mx-auto shadow-lg"
+/>
+
+Вот такая картина должна у нас получиться:
+
+<Image
+  src="/posts/implementing-slots/2.3-2.png"
+  alt="Наглядная демонстрация размеров"
+  quality={100}
+  width={951}
+  height={945}
+  className="mx-auto shadow-lg"
+/>
+
+Проанимируем первый столбик. Сразу добавим кнопочки, для ручного старта / завершения анимации.
+
+```tsx {1-6,15-30,36,44-57} title="Slots/index.tsx"
+import { useRef } from "react"
+import {
+  animate,
+  useMotionValue,
+  type AnimationPlaybackControlsWithThen,
+} from "motion/react"
+
+import MotionSlotItem from "./SlotItem"
+
+const PRIZE_SIZE = 64
+const GAP_BETWEEN_PRIZES = 8
+const HIDDEN_SIZE = PRIZE_SIZE * 3 + GAP_BETWEEN_PRIZES * 2
+
+const Slots = () => {
+  const animation = useRef<AnimationPlaybackControlsWithThen | null>(null)
+
+  const y = useMotionValue(-HIDDEN_SIZE)
+
+  const onStartClick = () => {
+    animation.current = animate(y, HIDDEN_SIZE, {
+      duration: 3,
+      repeat: Infinity,
+    })
+  }
+
+  const onStopClick = () => {
+    if (animation.current) {
+      animation.current.cancel()
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid grid-cols-3 place-content-center gap-4">
+          <MotionSlotItem style={{ y }} />
+          <MotionSlotItem />
+          <MotionSlotItem />
+        </div>
+
+        <div className="absolute top-1/2 left-0 h-55 w-full -translate-y-1/2 ring-8 ring-cyan-500" />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStartClick}
+        >
+          Start animation
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStopClick}
+        >
+          Stop animation
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+`animation` - это реф, внутри которого будет лежать return значение от функции `animate()`. С его помощью мы можем управлять объектом текущей анимации (запаузить, ускорить, замедлить, дождаться окончания, отменить).
+
+`useMotionValue(-HIDDEN_SIZE)` - наше initial значение переехало сюда. Эта переменная будет отвечать за прокрутку столбика по оси Y.
+
+`onStartClick` - функция для ручного запуска анимации.\
+(В будущем тут будет логика, когда запрос отправляется на бэк и в это время слот просто прокручивается)
+
+`onStopClick` - функция для ручного завершения анимации.\
+(В будущем тут будет логика, когда бэк возвращает какой-то респонс)
+
+Получается такое:
+
+<Image
+  src="/posts/implementing-slots/2.3-3.gif"
+  alt="Пример анимации"
+  quality={100}
+  width={734}
+  height={736}
+  className="mx-auto"
+/>
+
+### 2.4 Делаем анимацию для оставшихся столбиков
+
+Каждый столбик надо анимировать отдельно, поэтому вместо одного рефа `animation` у нас будет 3 разных - по одному на каждый столбик:
+
+```tsx
+const animation = useRef<AnimationPlaybackControlsWithThen | null>(null)
+```
+
+Вместо этого 👆\
+Теперь будет это 👇
+
+```tsx
+const animation1 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+const animation2 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+const animation3 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+```
+
+Аналогично сделаем 3 отдельных `motionValue` для отслеживания позиции каждого столбика по оси Y:
+
+```tsx
+const y = useMotionValue(-HIDDEN_SIZE)
+```
+
+Вместо этого 👆\
+Теперь будет это 👇
+
+```tsx
+const y1 = useMotionValue(-HIDDEN_SIZE)
+const y2 = useMotionValue(-HIDDEN_SIZE)
+const y3 = useMotionValue(-HIDDEN_SIZE)
+```
+
+Важно понять:\
+Рефы `animation{n}` необходимы для управления инстансом анимации (запаузить, отменить, проверить сколько секунд с начала анимации прошло)
+`y{n}` необходимы для трансформации столбиков. В нашем случае - просто чтоб гонять их сверху-вниз.
+
+Обновляем функцию `onStartClick`. Я тыкнул разный `duration` чтоб анимация была поживее:
+
+```tsx
+const onStartClick = () => {
+  animation1.current = animate(y1, HIDDEN_SIZE, {
+    duration: 3,
+    repeat: Infinity,
+  })
+  animation2.current = animate(y2, HIDDEN_SIZE, {
+    duration: 3.2,
+    repeat: Infinity,
+  })
+  animation3.current = animate(y3, HIDDEN_SIZE, {
+    duration: 3.4,
+    repeat: Infinity,
+  })
+}
+```
+
+Обновляем функцию `onStopClick`:
+
+```tsx
+const onStopClick = () => {
+  if (animation1.current && animation2.current && animation3.current) {
+    animation1.current.cancel()
+    animation2.current.cancel()
+    animation3.current.cancel()
+  }
+}
+```
+
+Подкидываем новые `motionValue` для наших `MotionSlotItem` компонентов:
+
+```tsx
+<MotionSlotItem style={{ y: y1 }} />
+<MotionSlotItem style={{ y: y2 }}/>
+<MotionSlotItem style={{ y: y3 }}/>
+```
+
+Получаем примерно такое поведение:
+
+<Image
+  src="/posts/implementing-slots/2.4-1.gif"
+  alt="Пример анимации"
+  quality={100}
+  width={800}
+  height={797}
+  className="mx-auto"
+/>
+
+Видим, что при вызове `onStopClick` анимация просто уходит в начальное положение.\
+Нам же необходимо, чтобы анимация "проигралась" до итогового финального положения, где разукрашенные клетки с монетками окажутся в центре видимой области.
+
+```tsx {2-6,28-39} title="Slots/index.tsx"
+const onStartClick = () => {
+  if (animation1.current && animation2.current && animation3.current) {
+    animation1.current.cancel()
+    animation2.current.cancel()
+    animation3.current.cancel()
+  }
+
+  animation1.current = animate(y1, HIDDEN_SIZE, {
+    duration: 3,
+    repeat: Infinity,
+  })
+  animation2.current = animate(y2, HIDDEN_SIZE, {
+    duration: 3.2,
+    repeat: Infinity,
+  })
+  animation3.current = animate(y3, HIDDEN_SIZE, {
+    duration: 3.4,
+    repeat: Infinity,
+  })
+}
+
+const onStopClick = () => {
+  if (animation1.current && animation2.current && animation3.current) {
+    animation1.current.cancel()
+    animation2.current.cancel()
+    animation3.current.cancel()
+
+    animate(y1, 0, {
+      duration: 0.3,
+      ease: [0, 1.01, 0.73, 1],
+    })
+    animate(y2, 0, {
+      duration: 0.4,
+      ease: [0.2, 1.3, 0.7, 1],
+    })
+    animate(y3, 0, {
+      duration: 0.7,
+      ease: [0.34, 2, 0.64, 1],
+    })
+  }
+}
+```
+
+Обновили функцию `onStartClick`, чтобы можно было начать проигрывать заного анимацию, если её уже останавливали.\
+Обновили функцию `onStopClick` таким образом, что наши монетки будут останавливаться по центру (координата 0 по оси y) прям как в реальном казике (с байтом на переход в следующий ряд). Можете играться с цифрами в `ease` массиве и с `duration` для каждого столбика, мб добьётесь более пиздатого эффекта.
+
+Вот чо получилось:
+
+<Image
+  src="/posts/implementing-slots/2.4-2.gif"
+  alt="Пример анимации"
+  quality={100}
+  width={800}
+  height={801}
+  className="mx-auto"
+/>
+
+### 2.5 Наводим макияж
+
+Го добавим фотку нашего слота поверх столбиков, чтобы было видно только видимую область и реально создался эффект казино слота.
+
+```tsx {8,70,76-79} title="Slots/index.tsx"
+import { useRef } from "react"
+import {
+  animate,
+  useMotionValue,
+  type AnimationPlaybackControlsWithThen,
+} from "motion/react"
+
+import SlotMachinePNG from "../assets/slot-machine.png"
+
+import MotionSlotItem from "./SlotItem"
+
+const PRIZE_SIZE = 64
+const GAP_BETWEEN_PRIZES = 8
+const HIDDEN_SIZE = PRIZE_SIZE * 3 + GAP_BETWEEN_PRIZES * 2
+
+const Slots = () => {
+  const animation1 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation2 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation3 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+
+  const y1 = useMotionValue(-HIDDEN_SIZE)
+  const y2 = useMotionValue(-HIDDEN_SIZE)
+  const y3 = useMotionValue(-HIDDEN_SIZE)
+
+  const onStartClick = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+    }
+
+    animation1.current = animate(y1, HIDDEN_SIZE, {
+      duration: 3,
+      repeat: Infinity,
+    })
+    animation2.current = animate(y2, HIDDEN_SIZE, {
+      duration: 3.2,
+      repeat: Infinity,
+    })
+    animation3.current = animate(y3, HIDDEN_SIZE, {
+      duration: 3.4,
+      repeat: Infinity,
+    })
+  }
+
+  const onStopClick = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+
+      animate(y1, 0, {
+        duration: 0.3,
+        ease: [0, 1.01, 0.73, 1],
+      })
+      animate(y2, 0, {
+        duration: 0.4,
+        ease: [0.2, 1.3, 0.7, 1],
+      })
+      animate(y3, 0, {
+        duration: 0.7,
+        ease: [0.34, 2, 0.64, 1],
+      })
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid h-55 grid-cols-3 place-content-center gap-4 overflow-hidden">
+          <MotionSlotItem style={{ y: y1 }} />
+          <MotionSlotItem style={{ y: y2 }} />
+          <MotionSlotItem style={{ y: y3 }} />
+        </div>
+
+        <img
+          src={SlotMachinePNG}
+          className="absolute -top-24.5 -left-20 max-w-108"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStartClick}
+        >
+          Start animation
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStopClick}
+        >
+          Stop animation
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+Задаём фиксированную высоту для контейнера через `h-55`.\
+Убираем видимость столбцов за пределами области видимости через `overflow-hidden`.\
+Меняем `div` с синей обводкой на `img` с картинкой слота. Через absolute играемся с позицией и размерами, чтобы идеально подставить фотку слота под наши столбики.
+
+Ву-а-ля, у нас получился сочный слот, в который лудики готовы вливать свои кровные бабки
+
+<Image
+  src="/posts/implementing-slots/2.5-1.png"
+  alt="Готовый казино слот"
+  quality={100}
+  width={951}
+  height={945}
+  className="mx-auto"
+/>
+
+Но пока что он у нас жиденькие анимации, поэтому го фиксить это
+
+## Этап 3. Делаем сочность
+
+### 3.1 Создаём загадочность
+
+Сейчас у нас видно все награды в столбиках и если вглядываться, то можно увидеть цикл и понять, что слот создаёт иллюзию уникальности.\
+Нам нужно создать у лудика ощущение полного рандома и неопределённости.
+
+Достигается эта неопределённость и загадочность максимально просто и банально:
+
+1. Блюрим столбцы в момент прокрутки
+2. Ускоряем саму анимацию в 10-100 раз
+
+Начнём с блюра.
+
+Создадим стейт, который будет сообщать - идёт сейчас анимация или нет.\
+Если анимация активна, то блюрим каждый `SlotItem`
+
+```tsx {1,12,19,36,54,79-90} title="Slots/index.tsx"
+import { useRef, useState } from "react"
+import {
+  animate,
+  useMotionValue,
+  type AnimationPlaybackControlsWithThen,
+} from "motion/react"
+
+import SlotMachinePNG from "../assets/slot-machine.png"
+
+import MotionSlotItem from "./SlotItem"
+
+import { cn } from "../lib/cn"
+
+const PRIZE_SIZE = 64
+const GAP_BETWEEN_PRIZES = 8
+const HIDDEN_SIZE = PRIZE_SIZE * 3 + GAP_BETWEEN_PRIZES * 2
+
+const Slots = () => {
+  const [isAnimating, setIsAnimating] = useState(false)
+
+  const animation1 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation2 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation3 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+
+  const y1 = useMotionValue(-HIDDEN_SIZE)
+  const y2 = useMotionValue(-HIDDEN_SIZE)
+  const y3 = useMotionValue(-HIDDEN_SIZE)
+
+  const onStartClick = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+    }
+
+    setIsAnimating(true)
+
+    animation1.current = animate(y1, HIDDEN_SIZE, {
+      duration: 3,
+      repeat: Infinity,
+    })
+    animation2.current = animate(y2, HIDDEN_SIZE, {
+      duration: 3.2,
+      repeat: Infinity,
+    })
+    animation3.current = animate(y3, HIDDEN_SIZE, {
+      duration: 3.4,
+      repeat: Infinity,
+    })
+  }
+
+  const onStopClick = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      setIsAnimating(false)
+
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+
+      animate(y1, 0, {
+        duration: 0.3,
+        ease: [0, 1.01, 0.73, 1],
+      })
+      animate(y2, 0, {
+        duration: 0.4,
+        ease: [0.2, 1.3, 0.7, 1],
+      })
+      animate(y3, 0, {
+        duration: 0.7,
+        ease: [0.34, 2, 0.64, 1],
+      })
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid h-55 grid-cols-3 place-content-center gap-4 overflow-hidden">
+          <MotionSlotItem
+            className={cn(isAnimating && "blur-md")}
+            style={{ y: y1 }}
+          />
+          <MotionSlotItem
+            className={cn(isAnimating && "blur-md")}
+            style={{ y: y2 }}
+          />
+          <MotionSlotItem
+            className={cn(isAnimating && "blur-md")}
+            style={{ y: y3 }}
+          />
+        </div>
+
+        <img
+          src={SlotMachinePNG}
+          className="absolute -top-24.5 -left-20 max-w-108"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStartClick}
+        >
+          Start animation
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStopClick}
+        >
+          Stop animation
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+По логике вещей - дёргаем `setIsAnimating(true)` при вызове `onStartClick`. Аналогично выключаем флаг при вызове `onStopClick`
+
+Получаем следующую картину:
+
+<Image
+  src="/posts/implementing-slots/3.1-1.gif"
+  alt="Пример анимации с блюром"
+  quality={100}
+  width={800}
+  height={800}
+  className="mx-auto"
+/>
+
+Всё заблюрено, но из-за медленной прокрутки всё равно можно увидеть зацикленность предметов на слоте.
+
+Ускорим анимацию:
+
+```tsx {11,15,19} title="Slots/index.tsx"
+const onStartClick = () => {
+  if (animation1.current && animation2.current && animation3.current) {
+    animation1.current.cancel()
+    animation2.current.cancel()
+    animation3.current.cancel()
+  }
+
+  setIsAnimating(true)
+
+  animation1.current = animate(y1, HIDDEN_SIZE, {
+    duration: 0.06,
+    repeat: Infinity,
+  })
+  animation2.current = animate(y2, HIDDEN_SIZE, {
+    duration: 0.08,
+    repeat: Infinity,
+  })
+  animation3.current = animate(y3, HIDDEN_SIZE, {
+    duration: 0.07,
+    repeat: Infinity,
+  })
+}
+```
+
+Вот наш финальный результат на текущей стадии:
+
+<Image
+  src="/posts/implementing-slots/3.1-2.gif"
+  alt="Пример анимации с блюром и ускорением"
+  quality={100}
+  width={702}
+  height={708}
+  className="mx-auto"
+/>
+
+Опять же это вкусовщина - сидите играйтесь с цифрами пока не получите желаемый результат.
+
+### 3.2 Создаём варианты исходов
+
+Круто, сейчас у нас получился красивый слот, который выглядит как настоящий.\
+Но есть проблемка - в выигрышных ячейках всегда одни и те же награды\
+(а такого в казиныче не бывает)
+
+Нужно создать варианты исходов. Что такое исход?\
+Это то, что может по итогу выпасть: джекпот, ряд бомбочек, монетки, бабки, всё в разном порядке. Короче фантазии есть куда разгуляться.
+
+Заглянем в наш `SlotItem.tsx`, где отображается фактическая награда.\
+Там у нас в тупую всегда зашита монетка:
+
+```tsx
+{/* Actual reward */}
+<img src={Coin} className="size-16" />
+```
+
+Необходимо изменить компонент так, чтобы он отображал не захардкоженный `Coin`, а то - что ему скажут.
+
+Заведём под это дело проп. Типизацию положу в отдельный файл `types.ts` рядом с файлами слота.
+
+```ts title="Slots/types.ts"
+export type SlotItemWinner =
+  | "apple"
+  | "bomb"
+  | "chest"
+  | "coin"
+  | "gem"
+  | "heart"
+  | "key"
+  | "money"
+  | "potion"
+  | "star"
+```
+
+Обновим `SlotItem.tsx`
+
+```tsx {15,35,39,43-79,97} title="Slots/SlotItem.tsx"
+import type { Ref } from "react"
+import { motion } from "motion/react"
+
+import Apple from "../assets/apple.png"
+import Bomb from "../assets/bomb.png"
+import Chest from "../assets/chest.png"
+import Coin from "../assets/coin.png"
+import Gem from "../assets/gem.png"
+import Heart from "../assets/heart.png"
+import Key from "../assets/key.png"
+import Money from "../assets/money.png"
+import Potion from "../assets/potion.png"
+import Star from "../assets/Star.png"
+
+import type { SlotItemWinner } from "./types"
+
+import { cn } from "../lib/cn"
+
+const getRandomImage = () => {
+  const rnd = Math.random()
+
+  if (rnd < 0.1) return Apple
+  if (rnd < 0.2) return Bomb
+  if (rnd < 0.3) return Chest
+  if (rnd < 0.4) return Coin
+  if (rnd < 0.5) return Gem
+  if (rnd < 0.6) return Heart
+  if (rnd < 0.7) return Key
+  if (rnd < 0.8) return Money
+  if (rnd < 0.9) return Potion
+  if (rnd <= 1) return Star
+}
+
+const SlotItem = ({
+  winner,
+  className,
+  ref: forwardedRef,
+}: {
+  winner: SlotItemWinner
+  className?: string
+  ref?: Ref<HTMLDivElement>
+}) => {
+  let srcForWinnerBox
+
+  switch (winner) {
+    case "apple":
+      srcForWinnerBox = Apple
+      break
+    case "bomb":
+      srcForWinnerBox = Bomb
+      break
+    case "chest":
+      srcForWinnerBox = Chest
+      break
+    case "coin":
+      srcForWinnerBox = Coin
+      break
+    case "gem":
+      srcForWinnerBox = Gem
+      break
+    case "heart":
+      srcForWinnerBox = Heart
+      break
+    case "key":
+      srcForWinnerBox = Key
+      break
+    case "money":
+      srcForWinnerBox = Money
+      break
+    case "potion":
+      srcForWinnerBox = Potion
+      break
+    case "star":
+      srcForWinnerBox = Star
+      break
+
+    default:
+      break
+  }
+
+  return (
+    <div
+      className={cn(
+        "grid w-20 place-items-center gap-2 bg-zinc-600",
+        className
+      )}
+      ref={forwardedRef}
+    >
+      {/* BEFORE */}
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+
+      {/* Actual reward */}
+      <div className="flex size-16 items-center justify-center rounded-xl bg-red-400/50 p-2">
+        <img src={srcForWinnerBox} className="size-full" />
+      </div>
+
+      {/* After */}
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+      <img src={getRandomImage()} className="size-16" />
+    </div>
+  )
+}
+
+const MotionSlotItem = motion.create(SlotItem)
+
+export default MotionSlotItem
+```
+
+Обновим `Slots/index.tsx`:
+
+```tsx {12,21,55-113,122,127,132,151,153,157,159} title="Slots/index.tsx"
+import { useRef, useState } from "react"
+import {
+  animate,
+  useMotionValue,
+  type AnimationPlaybackControlsWithThen,
+} from "motion/react"
+
+import SlotMachinePNG from "../assets/slot-machine.png"
+
+import MotionSlotItem from "./SlotItem"
+
+import type { SlotItemWinner } from "./types"
+
+import { cn } from "../lib/cn"
+
+const PRIZE_SIZE = 64
+const GAP_BETWEEN_PRIZES = 8
+const HIDDEN_SIZE = PRIZE_SIZE * 3 + GAP_BETWEEN_PRIZES * 2
+
+const Slots = () => {
+  const [winners, setWinners] = useState<SlotItemWinner[]>([])
+  const [isAnimating, setIsAnimating] = useState(false)
+
+  const animation1 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation2 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation3 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+
+  const y1 = useMotionValue(-HIDDEN_SIZE)
+  const y2 = useMotionValue(-HIDDEN_SIZE)
+  const y3 = useMotionValue(-HIDDEN_SIZE)
+
+  const onStartClick = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+    }
+
+    setIsAnimating(true)
+
+    animation1.current = animate(y1, HIDDEN_SIZE, {
+      duration: 0.06,
+      repeat: Infinity,
+    })
+    animation2.current = animate(y2, HIDDEN_SIZE, {
+      duration: 0.08,
+      repeat: Infinity,
+    })
+    animation3.current = animate(y3, HIDDEN_SIZE, {
+      duration: 0.07,
+      repeat: Infinity,
+    })
+  }
+
+  const playCasualAnimation = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      setIsAnimating(false)
+
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+
+      setWinners(["bomb", "apple", "potion"])
+
+      animate(y1, 0, {
+        duration: 0.3,
+        ease: [0, 1.01, 0.73, 1],
+      })
+      animate(y2, 0, {
+        duration: 0.4,
+        ease: [0.2, 1.3, 0.7, 1],
+      })
+      animate(y3, 0, {
+        duration: 0.7,
+        ease: [0.34, 2, 0.64, 1],
+      })
+    }
+  }
+
+  const playJackpotAnimation = async () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      setIsAnimating(false)
+
+      animation1.current.cancel()
+
+      setWinners(["money", "money", "money"])
+
+      animate(y1, 0, {
+        duration: 0.3,
+        ease: [0, 1.01, 0.73, 1],
+      })
+
+      setTimeout(() => {
+        if (animation2.current) {
+          animation2.current.cancel()
+        }
+        animate(y2, 0, {
+          duration: 0.8,
+          ease: [0.2, 1.7, 0.7, 1],
+        })
+      }, 800)
+
+      setTimeout(() => {
+        if (animation3.current) {
+          animation3.current.cancel()
+        }
+        animate(y3, 0, {
+          duration: 1,
+          ease: [0.34, 2.5, 0.64, 1],
+        })
+      }, 2000)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid h-55 grid-cols-3 place-content-center gap-4 overflow-hidden">
+          <MotionSlotItem
+            className={cn(isAnimating && "blur-md")}
+            style={{ y: y1 }}
+            winner={winners[0]}
+          />
+          <MotionSlotItem
+            className={cn(isAnimating && "blur-md")}
+            style={{ y: y2 }}
+            winner={winners[1]}
+          />
+          <MotionSlotItem
+            className={cn(isAnimating && "blur-md")}
+            style={{ y: y3 }}
+            winner={winners[2]}
+          />
+        </div>
+
+        <img
+          src={SlotMachinePNG}
+          className="absolute -top-24.5 -left-20 max-w-108"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStartClick}
+        >
+          Start animation
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={playJackpotAnimation}
+        >
+          Play Jackpot
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={playCasualAnimation}
+        >
+          Play Casual
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+Объясню, чо сделали:
+
+- Финальные награды теперь отображаются через стейт `winners`, каждый элемент которого пробрасывается в пропсы в компонент `MotionSlotItem` через `winners[N]`
+- Убрана функция `onStopClick` и добавлены новые, уникальные под каждый случай аналогичные функции. Суть этих функций точно такая же как и у `onStopClick`, только теперь эти функции ещё устанавливают итоговые награды в центральные ячейки и самое главное - подстраивают анимацию прокрутки под каждый вариант
+- Обновлены кнопочки
+
+Самое важное, на что стоит обратить внимание - это создание нескольких функций для показа итогового состояния. Таким образом мы можем делать финальную анимацию уникальной для каждого случая, увлекая конечного пользователя.
+
+Тут можно сделать байт (сейчас должна выпасть одна награда, но столбик резко прокручивается дальше)\
+Можно долго-долго крутить один столбик (когда в первых двух ячейках джекпот и вот-вот что-то покажется на третьем столбике)
+
+Именно похожее я и пытался сделать в функции `playJackpotAnimation` через `setTimeout`ы и прочее
+
+Вот чо имеем:
+
+<Image
+  src="/posts/implementing-slots/3.2-1.gif"
+  alt="Пример анимации с несколькими исходами"
+  quality={100}
+  width={706}
+  height={698}
+  className="mx-auto"
+/>
+
+- Jackpot анимация долго байтит на итоговый результат
+- Casual анимация - наш предыдущий стандартный вариант
+
+Сразу видно, что в случае с `Jackpot` анимацией блюр пропадает сразу, а столбики ещё продолжают крутиться - наш стейт `isAnimating` некорректно отрабатывает с настолько долгими прокрутками.
+
+Удалим полностью логику со стейтом `isAnimating` и сделаем блюр как ещё один `MotionValue` - прямой аналог текущих `y` координат.
+
+```tsx {29-31,40-42,60-62,87,99,112,131,135,139} title="Slots/index.tsx"
+import { useRef, useState } from "react"
+import {
+  animate,
+  useMotionValue,
+  type AnimationPlaybackControlsWithThen,
+} from "motion/react"
+
+import SlotMachinePNG from "../assets/slot-machine.png"
+
+import MotionSlotItem from "./SlotItem"
+
+import type { SlotItemWinner } from "./types"
+
+const PRIZE_SIZE = 64
+const GAP_BETWEEN_PRIZES = 8
+const HIDDEN_SIZE = PRIZE_SIZE * 3 + GAP_BETWEEN_PRIZES * 2
+
+const Slots = () => {
+  const [winners, setWinners] = useState<SlotItemWinner[]>([])
+
+  const animation1 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation2 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+  const animation3 = useRef<AnimationPlaybackControlsWithThen | null>(null)
+
+  const y1 = useMotionValue(-HIDDEN_SIZE)
+  const y2 = useMotionValue(-HIDDEN_SIZE)
+  const y3 = useMotionValue(-HIDDEN_SIZE)
+
+  const blur1 = useMotionValue("blur(0px)")
+  const blur2 = useMotionValue("blur(0px)")
+  const blur3 = useMotionValue("blur(0px)")
+
+  const onStartClick = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+    }
+
+    blur1.set("blur(12px)")
+    blur2.set("blur(12px)")
+    blur3.set("blur(12px)")
+
+    animation1.current = animate(y1, HIDDEN_SIZE, {
+      duration: 0.06,
+      repeat: Infinity,
+    })
+    animation2.current = animate(y2, HIDDEN_SIZE, {
+      duration: 0.08,
+      repeat: Infinity,
+    })
+    animation3.current = animate(y3, HIDDEN_SIZE, {
+      duration: 0.07,
+      repeat: Infinity,
+    })
+  }
+
+  const playCasualAnimation = () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animate(blur1, "blur(0px)", { duration: 0.2 })
+      animate(blur2, "blur(0px)", { duration: 0.2 })
+      animate(blur3, "blur(0px)", { duration: 0.2 })
+
+      animation1.current.cancel()
+      animation2.current.cancel()
+      animation3.current.cancel()
+
+      setWinners(["bomb", "apple", "potion"])
+
+      animate(y1, 0, {
+        duration: 0.3,
+        ease: [0, 1.01, 0.73, 1],
+      })
+      animate(y2, 0, {
+        duration: 0.4,
+        ease: [0.2, 1.3, 0.7, 1],
+      })
+      animate(y3, 0, {
+        duration: 0.7,
+        ease: [0.34, 2, 0.64, 1],
+      })
+    }
+  }
+
+  const playJackpotAnimation = async () => {
+    if (animation1.current && animation2.current && animation3.current) {
+      animate(blur1, "blur(0px)", { duration: 0.2 })
+
+      animation1.current.cancel()
+
+      setWinners(["money", "money", "money"])
+
+      animate(y1, 0, {
+        duration: 0.3,
+        ease: [0, 1.01, 0.73, 1],
+      })
+
+      setTimeout(() => {
+        animate(blur2, "blur(0px)", { duration: 0.2 })
+
+        if (animation2.current) {
+          animation2.current.cancel()
+        }
+
+        animate(y2, 0, {
+          duration: 0.8,
+          ease: [0.2, 1.7, 0.7, 1],
+        })
+      }, 800)
+
+      setTimeout(() => {
+        animate(blur3, "blur(0px)", { duration: 0.2 })
+
+        if (animation3.current) {
+          animation3.current.cancel()
+        }
+
+        animate(y3, 0, {
+          duration: 1,
+          ease: [0.34, 2.5, 0.64, 1],
+        })
+      }, 2000)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-30">
+      <div className="relative">
+        <div className="grid h-55 grid-cols-3 place-content-center gap-4 overflow-hidden">
+          <MotionSlotItem
+            style={{ y: y1, filter: blur1 }}
+            winner={winners[0]}
+          />
+          <MotionSlotItem
+            style={{ y: y2, filter: blur2 }}
+            winner={winners[1]}
+          />
+          <MotionSlotItem
+            style={{ y: y3, filter: blur3 }}
+            winner={winners[2]}
+          />
+        </div>
+
+        <img
+          src={SlotMachinePNG}
+          className="absolute -top-24.5 -left-20 max-w-108"
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={onStartClick}
+        >
+          Start animation
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={playJackpotAnimation}
+        >
+          Play Jackpot
+        </button>
+        <button
+          className="rounded-2xl bg-amber-300 py-3 text-xl font-bold text-amber-800 hover:bg-amber-400 active:bg-amber-400/80"
+          onClick={playCasualAnimation}
+        >
+          Play Casual
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default Slots
+```
+
+Теперь можно максимально гибко управлять блюром для каждого столбика:\
+ставим `blur` в ноль в тот момент, когда вызываем `.cancel()` для столбика, у которого собираемся проиграть анимацию остановки
+
+
+<Image
+  src="/posts/implementing-slots/3.2-2.gif"
+  alt="Пример анимации с правильным блюром"
+  quality={100}
+  width={754}
+  height={754}
+  className="mx-auto"
+/>
+
+### 3.3 Вован, навали волюме 🔊
+
+Какой же унылый слот без звукового сопровождения... как и любые другие интерактивные геймифицированные механики в мире интерфейсов.
+
+В каждой игре, на каждом сайте с гейм механикой, в каждом казино, ВЕЗДЕ БЛЯТЬ где надо увлечь пользователя и максимально сохранить его внимание - используют механику звуков. Ну камон отдельно даже профессия саунд-дизайнеров есть и прочая лабудень.
+
+Поэтому и наш слотик обязан обзавестись звуками.
