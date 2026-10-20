@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 
 import { PostLayout } from "../../_components/PostLayout"
+import { SlotsExample } from "../../_components/slots/SlotsExample"
 
 import { getPostBySlug, getPosts } from "@/app/_lib/posts"
 
@@ -24,7 +25,11 @@ const BlogPostPage = async ({
     const Post = (await import(`@/content/paid/${slug}.mdx`)).default
 
     return (
-      <PostLayout meta={meta} toc={toc}>
+      <PostLayout
+        meta={meta}
+        toc={toc}
+        example={slug === "implementing-slots" ? <SlotsExample /> : undefined}
+      >
         <Post />
       </PostLayout>
     )

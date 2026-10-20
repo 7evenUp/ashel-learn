@@ -28,11 +28,11 @@ export default function RootLayout({
   return (
     <html lang="ru">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased font-sans`}
+        className={`${geistSans.variable} ${geistMono.variable} bg-zinc-900 font-sans text-zinc-100 antialiased`}
       >
         <Navigation />
-        <main className="pl-35">
-          <div className="px-10 pt-16 pb-40 bg-zinc-800  min-h-screen rounded-2xl">
+        <main className="pt-14 lg:pt-0 lg:pl-35">
+          <div className="min-h-screen rounded-2xl bg-zinc-800 px-4 pt-8 pb-40 sm:px-6 xl:px-10 xl:pt-16">
             {children}
           </div>
         </main>

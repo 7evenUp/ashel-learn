@@ -16,6 +16,7 @@
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.14.0",
     "mdx": "^0.3.1",
+    "motion": "12.36.0",
     "next": "16.2.6",
     "react": "19.2.6",
     "react-dom": "19.2.6",
