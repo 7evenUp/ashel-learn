@@ -2,7 +2,9 @@ import fs from "fs"
 import path from "path"
 import matter from "gray-matter"
 
-import { getToc, TocItem } from "./toc"
+import type { TocItem } from "./toc"
+
+import { getToc } from "./toc"
 
 export type PostMeta = {
   title: string
@@ -13,51 +15,45 @@ export type PostMeta = {
 
 type GetPostBySlugResponse = { meta: PostMeta; toc: TocItem[] }
 
-const FREE_POSTS_DIR = path.join(process.cwd(), "content", "free")
-const PAID_POSTS_DIR = path.join(process.cwd(), "content", "paid")
+const POSTS_DIR = path.join(process.cwd(), "content", "posts")
 
-export function getPostBySlug(
-  postType: "free" | "paid",
-  slug: string
-): GetPostBySlugResponse {
-  const POSTS_DIR = postType === "paid" ? PAID_POSTS_DIR : FREE_POSTS_DIR
+const getPostSlugs = () => {
+  return fs
+    .readdirSync(POSTS_DIR)
+    .filter((file) => file.endsWith(".mdx"))
+    .map((file) => file.replace(/\.mdx$/, ""))
+}
 
+const readPost = (slug: string) => {
   const fullPath = path.join(POSTS_DIR, `${slug}.mdx`)
   const file = fs.readFileSync(fullPath, "utf-8")
-
   const { data, content } = matter(file)
+  const date = String(data.date)
+  const normalizedDate = /^\d{2}\.\d{2}\.\d{4}$/.test(date)
+    ? date.split(".").reverse().join("-")
+    : date
 
   return {
     meta: {
       title: data.title,
-      date: data.date,
+      date: normalizedDate,
       description: data.description ?? "",
       slug,
     },
-    toc: getToc(content),
+    content,
   }
 }
 
-export function getPosts(postsType: "free" | "paid"): PostMeta[] {
-  const POSTS_DIR = postsType === "paid" ? PAID_POSTS_DIR : FREE_POSTS_DIR
+export function getPostBySlug(slug: string): GetPostBySlugResponse | undefined {
+  if (!getPostSlugs().includes(slug)) return undefined
 
-  const files = fs.readdirSync(POSTS_DIR)
+  const { meta, content } = readPost(slug)
 
-  return files
-    .filter((file) => file.endsWith(".mdx"))
-    .map((file) => {
-      const slug = file.replace(/\.mdx$/, "")
-      const fullPath = path.join(POSTS_DIR, file)
-      const fileContent = fs.readFileSync(fullPath, "utf-8")
+  return { meta, toc: getToc(content) }
+}
 
-      const { data } = matter(fileContent)
-
-      return {
-        title: data.title,
-        date: data.date,
-        description: data.description ?? "",
-        slug,
-      }
-    })
+export function getPosts(): PostMeta[] {
+  return getPostSlugs()
+    .map((slug) => readPost(slug).meta)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 }

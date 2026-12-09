@@ -1,6 +1,6 @@
 # Progressive slots example
 
-The paid `implementing-slots` route passes `SlotsExample` into the optional
+The `/posts/implementing-slots` route passes `SlotsExample` into the optional
 `PostLayout.example` column. Other articles keep their ordinary layout.
 
 The MDX article owns progression through `<SlotsStep stage="…" />` checkpoints.

@@ -1,8 +1,6 @@
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
-import Navigation from "./_components/Navigation"
-
 import "./globals.css"
 
 const geistSans = Geist({
@@ -26,12 +24,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ru">
+    <html lang="ru" data-scroll-behavior="smooth">
       <body
         className={`${geistSans.variable} ${geistMono.variable} bg-zinc-900 font-sans text-zinc-100 antialiased`}
       >
-        <Navigation />
-        <main className="pt-14 lg:pt-0 lg:pl-35">
+        <main className="lg:pl-72 xl:pl-80">
           <div className="min-h-screen rounded-2xl bg-zinc-800 px-4 pt-8 pb-40 min-[1100px]:has-data-[reading-layout=interactive]:pb-6 sm:px-6 xl:px-10 xl:pt-16">
             {children}
           </div>
